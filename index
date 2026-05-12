@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>你比从前快乐 | 周期计时器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: radial-gradient(circle at 10% 30%, #f0f4fa, #d9e1ec);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Inter', -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+            padding: 24px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 礼花 canvas 层 */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        .page {
+            transition: all 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            width: 100%;
+            max-width: 620px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        /* 启动页 */
+        .landing {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
+            border-radius: 64px;
+            padding: 52px 28px;
+            text-align: center;
+            box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.6);
+        }
+
+        .landing h1 {
+            font-size: 54px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(130deg, #2b3b4e, #1e6f9f);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            margin-bottom: 20px;
+        }
+
+        .description {
+            font-size: 20px;
+            font-weight: 500;
+            color: #5f6c84;
+            background: rgba(0, 0, 0, 0.02);
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 60px;
+            margin-bottom: 20px;
+        }
+
+        .disclaimer {
+            font-size: 13px;
+            font-weight: 450;
+            color: #9aaec5;
+            background: rgba(0, 0, 0, 0.02);
+            padding: 6px 16px;
+            border-radius: 30px;
+            display: inline-block;
+            margin-bottom: 44px;
+        }
+
+        .hero-btn {
+            background: linear-gradient(105deg, #e25c2c, #c73b12);
+            border: none;
+            padding: 18px 48px;
+            border-radius: 80px;
+            font-size: 28px;
+            font-weight: 700;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 12px 24px -10px rgba(199, 59, 18, 0.5);
+        }
+
+        .hero-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 计时器主界面 */
+        .timer-app {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            border-radius: 72px;
+            padding: 32px 28px 40px;
+            box-shadow: 0 30px 45px -20px rgba(0, 0, 0, 0.2);
+        }
+
+        .timer-card {
+            background: #ffffffdd;
+            backdrop-filter: blur(4px);
+            border-radius: 64px;
+            padding: 48px 20px;
+            text-align: center;
+            margin-bottom: 32px;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.02), 0 20px 30px -12px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .timer-card:active { transform: scale(0.98); }
+
+        .big-time {
+            font-size: 88px;
+            font-weight: 600;
+            font-feature-settings: "tnum";
+            letter-spacing: 6px;
+            color: #1a2c3e;
+            font-family: 'SF Mono', monospace;
+        }
+
+        .primary-btn {
+            background: linear-gradient(135deg, #0066FF, #0052CC);
+            border: none;
+            width: 100%;
+            padding: 18px 0;
+            border-radius: 60px;
+            font-size: 24px;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 15px 25px -12px rgba(0, 82, 204, 0.45);
+            margin-bottom: 32px;
+        }
+        .primary-btn:active { transform: scale(0.96); }
+
+        .records-panel {
+            background: rgba(250, 252, 255, 0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 48px;
+            padding: 8px 6px 14px;
+        }
+        .records-header {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 20px 6px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #2c405c;
+            border-bottom: 1px solid rgba(0,0,0,0.08);
+        }
+        .records-list {
+            max-height: 260px;
+            overflow-y: auto;
+            padding: 8px;
+        }
+        .record-item {
+            background: rgba(255,255,255,0.75);
+            margin: 10px;
+            padding: 12px 20px;
+            border-radius: 44px;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            transition: 0.2s;
+        }
+        .cycle-num {
+            background: #eef2f9;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-weight: 600;
+            color: #1c4e7c;
+        }
+        .cycle-duration {
+            font-family: monospace;
+            font-weight: 600;
+            color: #1c6ea0;
+        }
+        .detail-info {
+            font-size: 11px;
+            color: #8f9eb5;
+            margin-top: 5px;
+            text-align: right;
+        }
+        .empty-records {
+            text-align: center;
+            color: #98abc0;
+            padding: 32px;
+        }
+        .hint {
+            text-align: center;
+            font-size: 13px;
+            margin-top: 24px;
+            color: #63748b;
+            background: rgba(255,250,225,0.5);
+            border-radius: 36px;
+            padding: 10px;
+        }
+
+        .records-list::-webkit-scrollbar { width: 5px; }
+        .records-list::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 10px; }
+        .records-list::-webkit-scrollbar-thumb { background: #b7c5da; border-radius: 10px; }
+    </style>
+</head>
+<body>
+<canvas id="confetti-canvas"></canvas>
+
+<!-- 启动页 -->
+<div id="landingPage" class="page landing">
+    <h1>你比从前快乐</h1>
+    <div class="description">「早泄福音战士治疗器，如果兼并强迫症，治疗效果更佳」</div>
+    <div class="disclaimer">未经临床，效果不详，请勿较真，有病请到正规三甲医院就医</div>
+    <button id="startBtn" class="hero-btn">开干</button>
+</div>
+
+<!-- 计时器主程序 -->
+<div id="timerApp" class="page timer-app hidden">
+    <div class="timer-card" id="timerDisplay">
+        <div class="big-time" id="timerValue">00:00:00</div>
+    </div>
+    <button class="primary-btn" id="mainActionBtn">▶ 开始周期</button>
+    <div class="records-panel">
+        <div class="records-header"><span>📋 康复记录</span><span>总时长 (明细)</span></div>
+        <div id="recordsContainer" class="records-list"><div class="empty-records">✨ 暂无记录 ✨</div></div>
+    </div>
+    <div class="hint" id="hintMessage">💡 周期1纯正向 → 手动结束<br>💡 周期2+：先倒计时→自动礼花转正向→手动结束</div>
+</div>
+
+<script>
+    // ======================= 自研礼花系统 (可靠，不依赖网络) =======================
+    (function() {
+        const canvas = document.getElementById('confetti-canvas');
+        let ctx = canvas.getContext('2d');
+        let particles = [];
+        let animationId = null;
+        let active = false;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function random(min, max) {
+            return min + Math.random() * (max - min);
+        }
+
+        function createParticle(x, y, vx, vy, color, size) {
+            return { x, y, vx, vy, color, size, alpha: 1, life: 1, decay: 0.02 };
+        }
+
+        function burst(centerX, centerY) {
+            if (animationId) cancelAnimationFrame(animationId);
+            particles = [];
+            active = true;
+
+            const colors = ['#e25c2c', '#ffb74d', '#66bb6a', '#1e88e5', '#e91e63', '#ffd966', '#4caf50', '#ff8a65'];
+            const particleCount = 180;
+            for (let i = 0; i < particleCount; i++) {
+                const angle = random(0, Math.PI * 2);
+                const speed = random(3, 12);
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed - 2; // 轻微上升
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                const size = random(4, 10);
+                particles.push(createParticle(centerX, centerY, vx, vy, color, size));
+            }
+            // 二次爆炸
+            setTimeout(() => {
+                for (let i = 0; i < 100; i++) {
+                    const angle = random(0, Math.PI * 2);
+                    const speed = random(2, 9);
+                    const vx = Math.cos(angle) * speed;
+                    const vy = Math.sin(angle) * speed - 1;
+                    const color = colors[Math.floor(Math.random() * colors.length)];
+                    const size = random(3, 8);
+                    particles.push(createParticle(centerX, centerY, vx, vy, color, size));
+                }
+            }, 80);
+
+            function draw() {
+                if (!active && particles.length === 0) return;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let allDead = true;
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.2; // 重力
+                    p.life -= p.decay;
+                    p.alpha = Math.max(0, Math.min(1, p.life));
+                    if (p.alpha <= 0.02 || p.y > canvas.height + 100 || p.x < -100 || p.x > canvas.width + 100) {
+                        particles.splice(i,1);
+                        i--;
+                        continue;
+                    }
+                    allDead = false;
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+                if (allDead) {
+                    active = false;
+                    cancelAnimationFrame(animationId);
+                    animationId = null;
+                } else {
+                    animationId = requestAnimationFrame(draw);
+                }
+            }
+            draw();
+        }
+
+        window.fireConfetti = (x = window.innerWidth/2, y = window.innerHeight/2) => {
+            burst(x, y);
+            // 额外从两侧加一点小礼花
+            setTimeout(() => {
+                burst(x - 80, y - 20);
+                burst(x + 80, y - 20);
+            }, 100);
+        };
+    })();
+
+    // ======================= 计时器核心 =======================
+    const landingPage = document.getElementById('landingPage');
+    const timerApp = document.getElementById('timerApp');
+    const startLandingBtn = document.getElementById('startBtn');
+    const timerValueEl = document.getElementById('timerValue');
+    const mainBtn = document.getElementById('mainActionBtn');
+    const recordsContainer = document.getElementById('recordsContainer');
+    const hintMessage = document.getElementById('hintMessage');
+    const timerDisplayDiv = document.getElementById('timerDisplay');
+
+    let currentCycle = 1;
+    let isRunning = false;
+    let timerInterval = null;
+    let phase = 'forward_only';   // forward_only, countdown, forward
+    let previousTotalSeconds = 0;
+    let countdownRemaining = 0;
+    let forwardElapsed = 0;
+    let records = [];
+
+    function formatTime(sec) {
+        if (sec < 0) sec = 0;
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+    }
+
+    function updateDisplay() {
+        if (phase === 'forward_only' || phase === 'forward') {
+            timerValueEl.innerText = formatTime(forwardElapsed);
+        } else if (phase === 'countdown') {
+            timerValueEl.innerText = formatTime(countdownRemaining);
+        }
+    }
+
+    function renderRecords() {
+        if (records.length === 0) {
+            recordsContainer.innerHTML = '<div class="empty-records">✨ 暂无记录 ✨</div>';
+            return;
+        }
+        let html = '';
+        records.forEach(r => {
+            let detail = r.cycle === 1 ? `正向 ${r.formattedForward}` : `倒计时 ${r.formattedCountdown} + 正向 ${r.formattedForward}`;
+            html += `
+                <div class="record-item">
+                    <span class="cycle-num">周期 ${r.cycle}</span>
+                    <div style="text-align:right;">
+                        <span class="cycle-duration">${r.formattedTotal}</span>
+                        <div class="detail-info">${detail}</div>
+                    </div>
+                </div>
+            `;
+        });
+        recordsContainer.innerHTML = html;
+        if (recordsContainer.scrollTop !== undefined) recordsContainer.scrollTop = recordsContainer.scrollHeight;
+    }
+
+    function completeCurrentCycle() {
+        let countdownSec = 0, forwardSec = 0, total = 0;
+        if (currentCycle === 1) {
+            forwardSec = forwardElapsed;
+            total = forwardSec;
+        } else {
+            countdownSec = previousTotalSeconds - countdownRemaining;
+            forwardSec = forwardElapsed;
+            total = countdownSec + forwardSec;
+        }
+        records.push({
+            cycle: currentCycle,
+            countdownSec, forwardSec, totalSec: total,
+            formattedCountdown: formatTime(countdownSec),
+            formattedForward: formatTime(forwardSec),
+            formattedTotal: formatTime(total)
+        });
+        renderRecords();
+        previousTotalSeconds = total;
+        hintMessage.innerHTML = `🎉 周期${currentCycle} 完成！总时长 ${formatTime(total)}`;
+        currentCycle++;
+        forwardElapsed = 0;
+        countdownRemaining = 0;
+        phase = 'countdown';
+        countdownRemaining = previousTotalSeconds;
+        if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+        isRunning = false;
+        updateDisplay();
+        mainBtn.innerText = '▶ 开始周期';
+        setTimeout(() => { if (!isRunning) hintMessage.innerHTML = '按空格或点击按钮 开始下一周期'; }, 2500);
+    }
+
+    function switchToForwardPhase() {
+        if (phase !== 'countdown') return;
+        // 倒计时归零 -> 礼花
+        fireConfetti(window.innerWidth/2, window.innerHeight/2);
+        phase = 'forward';
+        forwardElapsed = 0;
+        updateDisplay();
+        hintMessage.innerHTML = `✨ 倒计时结束 → 进入正向，点击「结束周期」完成周期 ${currentCycle}`;
+    }
+
+    function tick() {
+        if (!isRunning) return;
+        if (phase === 'forward_only') {
+            forwardElapsed++;
+            updateDisplay();
+        } else if (phase === 'countdown') {
+            if (countdownRemaining <= 0) {
+                switchToForwardPhase();
+            } else {
+                countdownRemaining--;
+                updateDisplay();
+                if (countdownRemaining <= 5 && countdownRemaining > 0) {
+                    hintMessage.innerHTML = `⚡ 倒计时剩余 ${formatTime(countdownRemaining)}，归零时礼花绽放 ⚡`;
+                }
+            }
+        } else if (phase === 'forward') {
+            forwardElapsed++;
+            updateDisplay();
+        }
+    }
+
+    function startTimerInternal() {
+        if (timerInterval) clearInterval(timerInterval);
+        isRunning = true;
+        timerInterval = setInterval(tick, 1000);
+    }
+
+    function startCycle() {
+        if (isRunning) return;
+        if (phase === 'forward_only') forwardElapsed = 0;
+        else if (phase === 'countdown') {
+            if (countdownRemaining <= 0 && currentCycle > 1) countdownRemaining = previousTotalSeconds;
+            forwardElapsed = 0;
+        } else if (phase === 'forward') forwardElapsed = 0;
+        startTimerInternal();
+        mainBtn.innerText = '⏹️ 结束周期';
+        if (currentCycle === 1) {
+            hintMessage.innerHTML = `📈 周期1 正向 · 点击「结束周期」完成`;
+        } else {
+            if (phase === 'countdown') {
+                hintMessage.innerHTML = `⏰ 周期${currentCycle} 倒计时 (${formatTime(countdownRemaining)})，归零自动礼花+正向`;
+            } else {
+                hintMessage.innerHTML = `📈 周期${currentCycle} 正向阶段，点击「结束周期」完成`;
+            }
+        }
+        updateDisplay();
+    }
+
+    function manuallyEnd() {
+        if (!isRunning) return;
+        if (currentCycle === 1 && phase === 'forward_only') {
+            if (timerInterval) clearInterval(timerInterval);
+            completeCurrentCycle();
+        } else if (currentCycle > 1 && phase === 'forward') {
+            if (timerInterval) clearInterval(timerInterval);
+            completeCurrentCycle();
+        } else if (currentCycle > 1 && phase === 'countdown') {
+            hintMessage.innerHTML = '⏳ 倒计时让它自己归零吧，会有礼花惊喜✨';
+            setTimeout(() => {
+                if (hintMessage.innerHTML.includes('归零吧')) hintMessage.innerHTML = '💡 倒计时归零自动进入正向';
+            }, 2000);
+        }
+    }
+
+    function fullReset() {
+        if (timerInterval) clearInterval(timerInterval);
+        isRunning = false;
+        currentCycle = 1;
+        phase = 'forward_only';
+        previousTotalSeconds = 0;
+        countdownRemaining = 0;
+        forwardElapsed = 0;
+        records = [];
+        renderRecords();
+        updateDisplay();
+        mainBtn.innerText = '▶ 开始周期';
+        hintMessage.innerHTML = '💡 周期1纯正向 → 手动结束<br>💡 周期2+：先倒计时→自动礼花转正向→手动结束';
+    }
+
+    function onMainClick() {
+        if (!isRunning) startCycle();
+        else manuallyEnd();
+    }
+
+    // 空格控制
+    function handleKeydown(e) {
+        if (e.code === 'Space') {
+            e.preventDefault();
+            if (!timerApp.classList.contains('hidden')) onMainClick();
+        }
+    }
+
+    timerDisplayDiv.addEventListener('dblclick', () => {
+        if (isRunning) {
+            if (confirm('重置会丢失当前进度，确定？')) fullReset();
+        } else {
+            if (records.length > 0 && confirm('重置所有记录？')) fullReset();
+            else if (records.length === 0) fullReset();
+        }
+    });
+    timerDisplayDiv.title = '双击重置';
+    mainBtn.addEventListener('click', onMainClick);
+    window.addEventListener('keydown', handleKeydown);
+    startLandingBtn.addEventListener('click', () => {
+        landingPage.classList.add('hidden');
+        timerApp.classList.remove('hidden');
+        fullReset();
+    });
+
+    fullReset();
+    timerApp.classList.add('hidden');
+    landingPage.classList.remove('hidden');
+</script>
+</body>
+</html>
